@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Agenda Inteligente</title>
+    <!-- Tailwind CSS para estilização rápida e moderna -->
+    <script src="https://tailwindcss.com"></script>
+</head>
+<body class="bg-gray-100 font-sans min-h-screen py-10 px-4">
+
+    <div class="max-w-4xl mx-auto bg-white rounded-xl shadow-md overflow-hidden p-6">
+        <!-- Cabeçalho -->
+        <div class="flex justify-between items-center border-b pb-4 mb-6">
+            <h1 class="text-2xl font-bold text-gray-800">🗓️ Agenda Inteligente</h1>
+            <span id="total-tasks" class="bg-indigo-100 text-indigo-800 text-xs font-semibold px-2.5 py-0.5 rounded-full">0 Compromissos</span>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <!-- Formulário de Cadastro (Coluna 1) -->
+            <div class="md:col-span-1 bg-gray-50 p-4 rounded-lg border border-gray-200">
+                <h2 class="text-lg font-semibold text-gray-700 mb-4">Novo Compromisso</h2>
+                <form id="schedule-form" class="space-y-4">
+                    <div>
+                        <label class="block text-sm font-medium text-gray-600">Título</label>
+                        <input type="text" id="title" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 bg-white border focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-600">Data</label>
+                        <input type="date" id="date" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 bg-white border focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-600">Hora de Início</label>
+                        <input type="time" id="start-time" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 bg-white border focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                    </div>
+                    <div>
+                        <label class="block text-sm font-medium text-gray-600">Hora de Término</label>
+                        <input type="time" id="end-time" required class="mt-1 block w-full rounded-md border-gray-300 shadow-sm p-2 bg-white border focus:ring-indigo-500 focus:border-indigo-500 text-sm">
+                    </div>
+                    <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-medium py-2 px-4 rounded-md transition duration-150 text-sm">
+                        Agendar
+                    </button>
+                </form>
+                <!-- Mensagem de Alerta/Erro -->
+                <div id="alert-message" class="hidden mt-4 p-3 bg-red-100 border border-red-400 text-red-700 text-xs rounded"></div>
+            </div>
+
+            <!-- Lista de Compromissos (Coluna 2 e 3) -->
+            <div class="md:col-span-2">
+                <h2 class="text-lg font-semibold text-gray-700 mb-4">Seus Compromissos Cronológicos</h2>
+                <div id="events-list" class="space-y-3 max-h-[500px] overflow-y-auto pr-2">
+                    <!-- Estado Vazio -->
+                    <p id="empty-state" class="text-gray-500 text-sm italic text-center py-8">Nenhum compromisso agendado para hoje.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Lógica de Inteligência da Agenda -->
+    <script>
+        // Banco de dados local em memória (Simulado)
+        let appointments = [];
+
+        const form = document.getElementById('schedule-form');
+        const alertMessage = document.getElementById('alert-message');
+        const eventsList = document.getElementById('events-list');
+        const emptyState = document.getElementById('empty-state');
+        const totalTasks = document.getElementById('total-tasks');
+
+        // Formata data para exibição brasileira (DD/MM/AAAA)
+        function formatDate(dateStr) {
+            const [year, month, day] = dateStr.split('-');
+            return `${day}/${month}/${year}`;
+        }
+
+        // Verifica choque de horários (O "Cérebro" Inteligente)
+        function hasConflict(newApp) {
+            return appointments.some(app => {
+                if (app.date !== newApp.date) return false;
+                
+                // Converte horários em minutos para comparação matemática simples
+                const startNew = timeToMinutes(newApp.startTime);
+                const endNew = timeToMinutes(newApp.endTime);
+                const startExisting = timeToMinutes(app.startTime);
+                const endExisting = timeToMinutes(app.endTime);
+
+                // Regra de sobreposição de intervalos
+                return (startNew < endExisting && endNew > startExisting);
+            });
+        }
+
+        function timeToMinutes(timeStr) {
+            const [hours, minutes] = timeStr.split(':').map(Number);
+            return (hours * 60) + minutes;
+        }
+
+        // Renderiza a lista na tela de forma ordenada por data e hora
+        function updateUI() {
+            // Ordena por data e depois por hora de início
+            appointments.sort((a, b) => {
+                if (a.date !== b.date) return a.date.localeCompare(b.date);
+                return a.startTime.localeCompare(b.startTime);
+            });
+
+            // Limpa lista atual mantendo o empty state se necessário
+            eventsList.innerHTML = '';
+            
+            if (appointments.length === 0) {
+                eventsList.appendChild(emptyState);
+                totalTasks.textContent = '0 Compromissos';
+                return;
+            }
+
+            totalTasks.textContent = `${appointments.length} Compromisso(s)`;
+
+            appointments.forEach(app => {
+                const card = document.createElement('div');
+                card.className = "flex justify-between items-center bg-white p-4 rounded-lg border-l-4 border-indigo-500 shadow-sm hover:shadow-md transition";
+                card.innerHTML = `
+                    <div>
+                        <h3 class="font-semibold text-gray-800 text-base">${app.title}</h3>
+                        <p class="text-xs text-gray-500 flex items-center mt-1">
+                            <span class="mr-2">📅 ${formatDate(app.date)}</span>
+                            <span>⏰ ${app.startTime} até ${app.endTime}</span>
+                        </p>
+                    </div>
+                    <button onclick="deleteAppointment('${app.id}')" class="text-red-500 hover:text-red-700 text-sm font-medium p-1">
+                        Excluir
+                    </button>
+                `;
+                eventsList.appendChild(card);
+            });
+        }
+
+        // Evento de envio do formulário
+        form.addEventListener('submit', (e) => {
+            e.preventDefault();
+            alertMessage.classList.add('hidden');
+
+            const title = document.getElementById('title').value;
+            const date = document.getElementById('date').value;
+            const startTime = document.getElementById('start-time').value;
+            const endTime = document.getElementById('end-time').value;
+
+            // Validação básica se o término é antes do início
+            if (timeToMinutes(startTime) >= timeToMinutes(endTime)) {
+                alertMessage.textContent = "Erro: A hora de término deve ser após a hora de início.";
+                alertMessage.classList.remove('hidden');
+                return;
+            }
+
+            const newAppointment = {
+                id: Date.now().toString(),
+                title,
+                date,
+                startTime,
+                endTime
+            };
+
+            // Aplicação da regra inteligente de conflito
+            if (hasConflict(newAppointment)) {
+                alertMessage.textContent = "Conflito detectado! Você já possui um compromisso neste mesmo horário.";
+                alertMessage.classList.remove('hidden');
+                return;
+            }
+
+            // Adiciona e atualiza
+            appointments.push(newAppointment);
+            form.reset();
+            updateUI();
+        });
+
+        // Função para deletar compromisso
+        window.deleteAppointment = function(id) {
+            appointments = appointments.filter(app => app.id !== id);
+            updateUI();
+        }
+    </script>
+</body>
+</html>
+
